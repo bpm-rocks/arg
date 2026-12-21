@@ -34,3 +34,35 @@ unittest::case::no-leading-numbers() {
     arg::safeName result "12345"
     [[ "$result" == "_2345" ]]
 }
+
+unittest::case::glob-characters() {
+    local result
+
+    result=unchanged
+    arg::safeName result "a*b?c[d]e"
+    [[ "$result" == "a_b_c_d_e" ]]
+}
+
+unittest::case::backslash() {
+    local result
+
+    result=unchanged
+    arg::safeName result 'a\b'
+    [[ "$result" == "a_b" ]]
+}
+
+unittest::case::keeps-equals() {
+    local result
+
+    result=unchanged
+    arg::safeName result "a=b"
+    [[ "$result" == "a=b" ]]
+}
+
+unittest::case::empty() {
+    local result
+
+    result=unchanged
+    arg::safeName result ""
+    [[ "$result" == "" ]]
+}

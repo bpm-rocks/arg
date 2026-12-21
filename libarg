@@ -373,8 +373,10 @@ arg::safeName() {
         safe="_${safe:1}"
     fi
 
+    # Quote the match so characters such as "*", "?" and a backslash are
+    # replaced literally instead of being used as a pattern.
     while [[ "$safe" =~ [^A-Za-z0-9=_] ]]; do
-        safe=${safe//${BASH_REMATCH[0]}/_}
+        safe=${safe//"${BASH_REMATCH[0]}"/_}
     done
 
     local "$1" && assign::value "$1" "$safe"
