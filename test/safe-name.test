@@ -53,12 +53,16 @@ unittest::case::backslash() {
     [[ "$result" == "a_b" ]]
 }
 
-unittest::case::keeps-equals() {
+unittest::case::equals-becomes-underscore() {
     local result
 
     result=unchanged
     arg::safeName result "a=b"
-    [[ "$result" == "a=b" ]]
+    [[ "$result" == "a_b" ]] || return 1
+    arg::safeName result "--name=x"
+    [[ "$result" == "__name_x" ]] || return 1
+    arg::safeName result "=a"
+    [[ "$result" == "_a" ]]
 }
 
 unittest::case::empty() {

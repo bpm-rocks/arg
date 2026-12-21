@@ -178,18 +178,139 @@ unittest::case::option-name-with-glob() {
 }
 
 unittest::case::internal-variable-names() {
-    local arg name returnValue target value
+    local arg name options returnValue target value
 
     arg::getOption arg test --test=1 || return 1
     arg::getOption name test --test=2 || return 1
-    arg::getOption returnValue test --test=3 || return 1
-    arg::getOption target test --test=4 || return 1
-    arg::getOption value test --test=5 || return 1
-    [[ "$arg$name$returnValue$target$value" == "12345" ]]
+    arg::getOption options test --test=3 || return 1
+    arg::getOption returnValue test --test=4 || return 1
+    arg::getOption target test --test=5 || return 1
+    arg::getOption value test --test=6 || return 1
+    [[ "$arg$name$options$returnValue$target$value" == "123456" ]]
 }
 
 unittest::case::rejects-invalid-target() {
     ARG_TEST_INJECTED=""
     arg::getOption 'z[ARG_TEST_INJECTED=1]' test --test=x && return 1
     [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::short-option-with-value() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -x=ab
+    [[ "$result" == "ab" ]]
+}
+
+unittest::case::short-option-value-is-not-split() {
+    local result
+
+    # Before 2.1.0, -x=ab was read as -x, -=, -a and -b.
+    result=unchanged
+    arg::getOption result a -x=ab
+    [[ "$result" == "" ]] || return 1
+    arg::getOption result b -x=ab
+    [[ "$result" == "" ]]
+}
+
+unittest::case::grouped-short-options-with-value() {
+    local result
+
+    result=unchanged
+    arg::getOption result a -ab=c
+    [[ "$result" == "true" ]] || return 1
+    arg::getOption result b -ab=c
+    [[ "$result" == "c" ]] || return 1
+    arg::getOption result c -ab=c
+    [[ "$result" == "" ]]
+}
+
+unittest::case::short-option-empty-value() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -x=
+    [[ "$result" == "" ]]
+}
+
+unittest::case::short-option-value-with-equals-and-hyphens() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -x=a=b
+    [[ "$result" == "a=b" ]] || return 1
+    arg::getOption result x -x=-1
+    [[ "$result" == "-1" ]] || return 1
+    arg::getOption result x '-x=--y z'
+    [[ "$result" == "--y z" ]]
+}
+
+unittest::case::short-option-value-then-flag() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -x=1 -x
+    [[ "$result" == "true" ]] || return 1
+    arg::getOption result x -x -x=2
+    [[ "$result" == "2" ]]
+}
+
+unittest::case::equals-without-letter-sets-nothing() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -=x
+    [[ "$result" == "" ]] || return 1
+    arg::getOption result _ -=x
+    [[ "$result" == "" ]]
+}
+
+unittest::case::short-option-with-value-after-double-hyphen() {
+    local result
+
+    result=unchanged
+    arg::getOption result x -- -x=1
+    [[ "$result" == "" ]]
+}
+
+unittest::case::lone-hyphen-is-not-an-option() {
+    local result
+
+    result=unchanged
+    arg::getOption result - - -a
+    [[ "$result" == "" ]] || return 1
+    arg::getOption result a - -a
+    [[ "$result" == "true" ]]
+}
+
+unittest::case::negative-numbers-are-not-options() {
+    local name result
+
+    for name in 1 -1 5 _; do
+        result=unchanged
+        arg::getOption result "$name" -1 -5 -1.5 -.5
+        [[ "$result" == "" ]] || return 1
+    done
+}
+
+unittest::case::exponent-is-grouped-short-options() {
+    local result
+
+    # -1e5 is not a number for this library; it is -1, -e and -5.
+    result=unchanged
+    arg::getOption result e -1e5
+    [[ "$result" == "true" ]]
+}
+
+unittest::case::long-options-unchanged() {
+    local result
+
+    result=unchanged
+    arg::getOption result name --name=-1
+    [[ "$result" == "-1" ]] || return 1
+    arg::getOption result name --name=a=b
+    [[ "$result" == "a=b" ]] || return 1
+    arg::getOption result 1 --1
+    [[ "$result" == "true" ]]
 }

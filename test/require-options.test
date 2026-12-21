@@ -86,3 +86,32 @@ unittest::case::default-reporter-uses-log() {
     message=$(arg::requireOptionsFailure one 2>/dev/null)
     [[ "$message" == "LOG: Missing required option: --one" ]]
 }
+
+unittest::case::short-option-with-value() {
+    arg::requireOptions x b -- -x=ab -ab=c || return 1
+
+    return "$FAILURE_CALLS"
+}
+
+unittest::case::short-option-value-letters-not-set() {
+    local names
+
+    names=()
+    # shellcheck disable=SC2329 # Called through ARG_REQUIRE_OPTIONS_FAILURE.
+    namesFailure() {
+        names[${#names[@]}]=$1
+    }
+    ARG_REQUIRE_OPTIONS_FAILURE=namesFailure
+    arg::requireOptions x a b -- -x=ab && return 1
+    [[ "${names[*]}" == "a b" ]]
+}
+
+unittest::case::short-option-empty-value-is-missing() {
+    arg::requireOptions x -- -x= && return 1
+    [[ "$FAILURE_CALLS" -eq 1 ]]
+}
+
+unittest::case::hyphen-and-numbers-are-not-options() {
+    arg::requireOptions 1 - -- - -1 && return 1
+    [[ "$FAILURE_CALLS" -eq 2 ]]
+}

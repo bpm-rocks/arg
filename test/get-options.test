@@ -66,10 +66,46 @@ unittest::case::rejects-invalid-target() {
 }
 
 unittest::case::internal-variable-names() {
-    local options prefix target
+    local options target
 
     arg::getOptions options -a || return 1
-    arg::getOptions prefix -b || return 1
     arg::getOptions target -c || return 1
-    [[ "${options[*]}${prefix[*]}${target[*]}" == "-a-b-c" ]]
+    [[ "${options[*]}${target[*]}" == "-a-c" ]]
+}
+
+unittest::case::lone-hyphen-is-not-an-option() {
+    local result
+
+    result=unchanged
+    arg::getOptions result -a - --b
+    [[ "${#result[@]}" == 2 ]] || return 1
+    [[ "${result[*]}" == "-a --b" ]]
+}
+
+unittest::case::negative-numbers-are-not-options() {
+    local result
+
+    result=unchanged
+    arg::getOptions result -1 -a -5 -12 -1.5 -.5 -1. -0 --b
+    [[ "${#result[@]}" == 2 ]] || return 1
+    [[ "${result[*]}" == "-a --b" ]]
+}
+
+unittest::case::not-quite-numbers-are-options() {
+    local result
+
+    result=unchanged
+    arg::getOptions result -1e5 -1.2.3 -. -1a -a1 --1 -1-2
+    [[ "${#result[@]}" == 7 ]] || return 1
+    [[ "${result[*]}" == "-1e5 -1.2.3 -. -1a -a1 --1 -1-2" ]]
+}
+
+unittest::case::short-option-with-value-kept-whole() {
+    local result
+
+    result=unchanged
+    arg::getOptions result -x=ab arg -ab=c
+    [[ "${#result[@]}" == 2 ]] || return 1
+    [[ "${result[0]}" == "-x=ab" ]] || return 1
+    [[ "${result[1]}" == "-ab=c" ]]
 }

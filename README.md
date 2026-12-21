@@ -59,6 +59,12 @@ Options: `--opt` and `-o` are given the value `true`. The last option, `--opt2=v
 
 Arguments: `arg1` and `arg2` are arguments that appear before the double hyphen. They are hidden among the options but don't have hyphens and are clearly arguments. `--` is ignored and signals the end of options. Because everything after `--` is an argument, then `--arg3=value` and `-a` are not treated as options and are arguments.
 
+A few things start with a hyphen but are still arguments, or need a closer look.
+
+* A lone hyphen (`-`), often used to mean "standard input", is an argument. `cat - file` has the arguments `cat`, `-` and `file`.
+* A negative number is an argument: a hyphen followed only by digits with at most one decimal point, such as `-5`, `-12`, `-1.5`, `-.5` or `-0`. Other forms, such as `-1e5` or `-1.2.3`, are still options (`-1e5` is the grouped short options `-1`, `-e` and `-5`). Pass those as `--value=-1e5` or put them after `--`.
+* A short option followed by an equal sign takes the rest as its value. `-x=ab` sets `-x` to `ab` and nothing else. In a group, the letter just before the `=` gets the value and the letters before it are `true`, so `-ab=c` sets `-a` to `true` and `-b` to `c`. `-x=` sets `-x` to an empty value, the same as `--x=`.
+
 
 Retrieving Single Options
 -------------------------
@@ -125,6 +131,9 @@ You can see how useful this is when we start mixing arguments and options. Let's
 
     diagnose --key=value -abc "complex example" --left --right "still works"
     # complex example...still works
+
+    diagnose -v -5 -
+    # -5...-
 
 That last example really illustrates the goal of these functions.
 
@@ -234,6 +243,8 @@ Grab all non-option arguments and return them as an array.
 * $1    - Name of variable that should receive the result.
 * $2-$@ - Command line arguments to parse.  Typically this is `"$@"`.
 
+A lone `-` and negative numbers such as `-5` or `-1.5` are arguments, not options. Everything after the first `--` is an argument.
+
 Examples
 
     # Any non-option arguments are placed into $arguments.
@@ -252,7 +263,7 @@ Retrieve a named option from the list of arguments.
 * $2    - Option's name.  May have leading hyphens (eg. `--option-name` and `option-name` are both valid).
 * $3-$@ - Arguments to parse.  Typically this is `"$@"`.
 
-This splits up single-hyphen options. Thus, if `-abc` goes in, it is treated as `-a` and `-b` and `-c` individually.
+This splits up single-hyphen options. Thus, if `-abc` goes in, it is treated as `-a` and `-b` and `-c` individually. A short option followed by `=` takes the rest as its value: `-x=ab` sets `-x` to `ab`, and `-ab=c` sets `-a` to `true` and `-b` to `c`. A lone `-` and negative numbers such as `-5` are arguments, so they never match an option.
 
 Examples
 
@@ -269,6 +280,11 @@ Examples
     echo "$letterC" # Echos "true"
     echo "$letterD" # Echos nothing
 
+    # Short option with a value:
+    # Assuming that -n=5 is passed in ...
+    arg::getOption count n "$@"
+    echo "$count" # Echos "5"
+
 Returns 1 if the variable name is invalid.
 
 
@@ -280,7 +296,7 @@ Get all options from a list of arguments and return a list without any processin
 * $1    - Name of variable where the array will be stored.
 * $2-$@ - Arguments that are to be parsed.  Typically this is `"$@"`.
 
-This does not split up single-hyphen options. That's because the purpose of this function is to simply extract all options from a list of arguments that were passed to a function.
+This does not split up single-hyphen options. That's because the purpose of this function is to simply extract all options from a list of arguments that were passed to a function. A lone `-`, negative numbers such as `-5` and everything after `--` are arguments, so they are not included.
 
 Examples:
 
@@ -295,7 +311,7 @@ Returns 1 if the variable name is invalid.
 `arg::requireArguments()`
 -------------------------
 
-Confirm that there's a specific number of arguments and that those arguments are not empty. Options are not counted.
+Confirm that there's a specific number of arguments and that those arguments are not empty. Options are not counted; a lone `-` and negative numbers are arguments, so they are.
 
 * $1    - Number of elements that are required.
 * $2-$@ - Command line arguments to parse.  Typically this is `"$@"`.
@@ -370,16 +386,35 @@ Change a string so it is a valid variable name in Bash.
 
 You can't use variables like `$ABC-DEF` because the hyphen is invalid for a variable's name. This function will turn the hyphen and other invalid characters into an underscore. This is a one-way transform because it maps all invalid characters to an underscore and there's no way to determine what the original character was.
 
-Some extensive testing was done for `tomdoc.sh` and Bash variable names can have a leading character of `[A-Za-z_]`, while subsequent characters can be `[A-Za-z0-9=_]`.
+Bash variable names can have a leading character of `[A-Za-z_]`, while subsequent characters can be `[A-Za-z0-9_]`. An invalid leading character, such as a digit, is replaced with an underscore.
 
 Examples
 
     arg::safeName fixed "ABC-DEF"
     # $fixed is "ABC_DEF"
 
+    arg::safeName fixed "--name=x"
+    # $fixed is "__name_x"
+
 Returns 1 if the variable name is invalid.
 
 [//]: # (AUTOGENERATED FROM libarg - END)
+
+
+Changes in 2.1.0
+================
+
+These are behaviour fixes. Scripts that use these inputs now see different results:
+
+| Input | 2.0.0 | 2.1.0 |
+|---|---|---|
+| `-` | Neither an argument nor an option that can be matched | An argument (`arg::getArgument`, `arg::getArguments`, counted by `arg::requireArguments`) |
+| `-5`, `-12`, `-1.5`, `-.5` | An option that can't be matched; not an argument | An argument |
+| `-x=ab` | `-x`, `-a` and `-b` are `true` | `-x` is `ab`; nothing else is set |
+| `-ab=c` | `-a`, `-b` and `-c` are `true` | `-a` is `true`, `-b` is `c` |
+| `arg::safeName n "--name=x"` | `__name=x` (`=` is not valid in a variable name) | `__name_x` |
+
+`arg::getOptions` no longer lists `-` and negative numbers. An option name containing `=` given to `arg::getOption` or `arg::requireOptions` is now made safe like other characters (`a=b` matches `--a-b`); before, it never matched. `arg::requireArguments -1 ...` returns 2 (invalid count) because `-1` is now the count instead of being skipped. `--` handling, `--name=value`, grouped short options without `=` (`-abc`) and other inputs are unchanged. `--option value` is still not supported.
 
 
 Upgrading from 1.x

@@ -77,3 +77,27 @@ unittest::case::does-not-change-arg() {
     arg::requireArguments 2 one two || return 1
     [[ "$arg" == "unchanged" ]]
 }
+
+unittest::case::lone-hyphen-is-counted() {
+    arg::requireArguments 2 cat - || return 1
+    arg::requireArguments 1 cat - && return 1
+    return 0
+}
+
+unittest::case::negative-numbers-are-counted() {
+    arg::requireArguments 3 -1 --opt -2.5 -.5 || return 1
+    arg::requireArguments 2 -1 --opt -2.5 -.5 && return 1
+    return 0
+}
+
+unittest::case::short-option-with-value-is-not-counted() {
+    arg::requireArguments 1 -x=ab a
+}
+
+unittest::case::negative-count-is-invalid() {
+    local result
+
+    result=0
+    arg::requireArguments -1 2 a b || result=$?
+    [[ "$result" -eq 2 ]]
+}

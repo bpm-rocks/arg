@@ -67,10 +67,55 @@ unittest::case::rejects-invalid-target() {
 }
 
 unittest::case::internal-variable-names() {
-    local args prefix target
+    local args ended target
 
     arg::getArguments args a || return 1
-    arg::getArguments prefix b || return 1
+    arg::getArguments ended b || return 1
     arg::getArguments target c || return 1
-    [[ "${args[*]}${prefix[*]}${target[*]}" == "abc" ]]
+    [[ "${args[*]}${ended[*]}${target[*]}" == "abc" ]]
+}
+
+unittest::case::lone-hyphen-is-an-argument() {
+    local result
+
+    result=unchanged
+    arg::getArguments result cat -v - file
+    [[ "${#result[@]}" == 3 ]] || return 1
+    [[ "${result[*]}" == "cat - file" ]]
+}
+
+unittest::case::negative-numbers-are-arguments() {
+    local result
+
+    result=unchanged
+    arg::getArguments result -1 -a -5 x -12 --b -1.5 -.5 -1. -0
+    [[ "${#result[@]}" == 8 ]] || return 1
+    [[ "${result[*]}" == "-1 -5 x -12 -1.5 -.5 -1. -0" ]]
+}
+
+unittest::case::not-quite-numbers-are-options() {
+    local result
+
+    result=unchanged
+    arg::getArguments result -1e5 -1.2.3 -. -1a --1 -1-2 x
+    [[ "${#result[@]}" == 1 ]] || return 1
+    [[ "${result[0]}" == "x" ]]
+}
+
+unittest::case::short-option-with-value-is-not-an-argument() {
+    local result
+
+    result=unchanged
+    arg::getArguments result -x=ab a -ab=c b
+    [[ "${#result[@]}" == 2 ]] || return 1
+    [[ "${result[*]}" == "a b" ]]
+}
+
+unittest::case::double-hyphen-unchanged() {
+    local result
+
+    result=unchanged
+    arg::getArguments result - -1 --x=1 -- - -1 -x=1 --y
+    [[ "${#result[@]}" == 6 ]] || return 1
+    [[ "${result[*]}" == "- -1 - -1 -x=1 --y" ]]
 }

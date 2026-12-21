@@ -115,3 +115,23 @@ unittest::case::internal-variable-names() {
     arg::getArgument target 2 a b c || return 1
     [[ "$args$index$target" == "abc" ]]
 }
+
+unittest::case::lone-hyphen-is-an-argument() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 1 cat -v - file
+    [[ "$result" == "-" ]] || return 1
+    arg::getArgument result 2 cat -v - file
+    [[ "$result" == "file" ]]
+}
+
+unittest::case::negative-numbers-are-arguments() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 0 --x -5 add 3
+    [[ "$result" == "-5" ]] || return 1
+    arg::getArgument result -1 add 3 -1.5
+    [[ "$result" == "-1.5" ]]
+}
