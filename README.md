@@ -17,7 +17,7 @@ It gets a bit tricky because things after a double hyphen (`--`) are all treated
 
 Options: `--opt` and `-o` are given the value `true`. The last option, `--opt2=value` is parsed as `--opt2` and is given the value `value`.
 
-Arguments: `arg1` and `arg2` are arguments that appear before the double hyphen and. They are hidden among the options but don't have hyphens and are clearly arguments. `--` is ignored and signals the end of options. Because everything after `--` is an argument, then `--arg3=value` and `-a` are not treated as options and are arguments.
+Arguments: `arg1` and `arg2` are arguments that appear before the double hyphen. They are hidden among the options but don't have hyphens and are clearly arguments. `--` is ignored and signals the end of options. Because everything after `--` is an argument, then `--arg3=value` and `-a` are not treated as options and are arguments.
 
 
 Retrieving Single Options
@@ -26,7 +26,7 @@ Retrieving Single Options
 Consider the times when you want a simple flag that would enable features, such as a verbose mode.
 
     # Find if `--verbose` was passed.
-    arg::getOption verbose --verbose "$@"
+    arg::getOption verboseFlag --verbose "$@"
 
     [[ -n "$verboseFlag" ]] && echo "Verbose mode enabled"
 
@@ -108,7 +108,7 @@ Imagine a function that will consume one argument and pass the rest to another f
         IFS=$oldIfs
 
         # Pass the remaining arguments to another function
-        setupDir "${ARGS[@]}"
+        setupDir "${args[@]}"
     }
 
 
@@ -120,7 +120,7 @@ Let's say you have a function called `setupService` and it wants to support all 
     setupService() {
         local options
 
-        wickGetOptions options "$@"
+        arg::getOptions options "$@"
 
         # $options is now set to a list of all options that were passed
         # in to this function. This next bit of trickery will pass all options
@@ -135,7 +135,7 @@ To make it more complex, we alter `setupService` to accept a `--reload` paramete
 
     setupServiceOptionsFilter() {
         case "$1" in
-            --reload|reload=*)
+            --reload|--reload=*)
                 # Return failure to remove the item from the array. Match
                 # against both --reload and --reload=* because the option
                 # could be specified in either way by the user.
@@ -192,7 +192,7 @@ Retrieves a single argument from the list of arguments.  It's similar to `arg::g
 
 * $1    - Name of the variable that should get the result.
 * $2    - Index of the non-option argument, starting with 0.
-* $3-$@ - Command line arguments to parse.  Typically you use `"$0"` here.
+* $3-$@ - Command line arguments to parse.  Typically you use `"$@"` here.
 
 Examples
 
@@ -320,7 +320,7 @@ Examples
     missingOption() {
         echo "Hey, you need to specify --$1 as an argument"
     }
-    ARG_REQUIRE_OPTIONS_FAILURE=mmissingOption \
+    ARG_REQUIRE_OPTIONS_FAILURE=missingOption \
         arg::requireOptions --mom --dad -- "$@"
 
 Returns zero if options exist, one if they do not.

@@ -9,7 +9,7 @@ bpm::include is
 #
 # $1    - Name of the variable that should get the result.
 # $2    - Index of the non-option argument, starting with 0.
-# $3-$@ - Command line arguments to parse.  Typically you use `"$0"` here.
+# $3-$@ - Command line arguments to parse.  Typically you use `"$@"` here.
 #
 # Examples
 #
@@ -274,7 +274,7 @@ arg::requireArguments() {
 #   missingOption() {
 #       echo "Hey, you need to specify --$1 as an argument"
 #   }
-#   ARG_REQUIRE_OPTIONS_FAILURE=mmissingOption \
+#   ARG_REQUIRE_OPTIONS_FAILURE=missingOption \
 #       arg::requireOptions --mom --dad -- "$@"
 #
 # Returns zero if options exist, one if they do not.
