@@ -66,3 +66,9 @@ unittest::case::empty() {
     arg::safeName result ""
     [[ "$result" == "" ]]
 }
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::safeName 'z[ARG_TEST_INJECTED=1]' "abc" && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}

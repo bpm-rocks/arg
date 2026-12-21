@@ -26,3 +26,52 @@ unittest::case::three-arguments-ok() {
 unittest::case::too-few() {
     ! arg::requireArguments 3 --one two three
 }
+
+unittest::case::too-many() {
+    arg::requireArguments 1 one two && return 1
+    [[ "$?" -eq 1 ]]
+}
+
+unittest::case::empty-argument() {
+    local result
+
+    result=0
+    arg::requireArguments 3 one "" three || result=$?
+    [[ "$result" -eq 1 ]]
+}
+
+unittest::case::missing-count() {
+    local result
+
+    result=0
+    arg::requireArguments || result=$?
+    [[ "$result" -eq 2 ]]
+}
+
+unittest::case::invalid-count() {
+    local result
+
+    result=0
+    arg::requireArguments abc || result=$?
+    [[ "$result" -eq 2 ]]
+}
+
+unittest::case::count-is-not-evaluated() {
+    local result
+
+    ARG_TEST_INJECTED=""
+    result=0
+    arg::requireArguments 'x[ARG_TEST_INJECTED=1]' || result=$?
+    [[ "$result" -eq 2 ]] || return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::leading-zero-count() {
+    arg::requireArguments 08 a b c d e f g h
+}
+
+unittest::case::does-not-change-arg() {
+    arg=unchanged
+    arg::requireArguments 2 one two || return 1
+    [[ "$arg" == "unchanged" ]]
+}

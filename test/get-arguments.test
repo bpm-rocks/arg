@@ -36,3 +36,39 @@ unittest::case::mixed-with-options() {
     [[ "${#result[@]}" == 5 ]] || return 1
     [[ "${result[*]}" == "ddd ggg --hh -ij --kk=ll" ]]
 }
+
+unittest::case::preserves-values() {
+    local result
+
+    result=unchanged
+    arg::getArguments result 'a b' '*' '' $'c\nd' --opt
+    [[ "${#result[@]}" == 4 ]] || return 1
+    [[ "${result[0]}" == "a b" ]] || return 1
+    [[ "${result[1]}" == "*" ]] || return 1
+    [[ "${result[2]}" == "" ]] || return 1
+    [[ "${result[3]}" == $'c\nd' ]]
+}
+
+unittest::case::second-double-hyphen-is-an-argument() {
+    local result
+
+    result=unchanged
+    arg::getArguments result a -- b -- c
+    [[ "${#result[@]}" == 4 ]] || return 1
+    [[ "${result[*]}" == "a b -- c" ]]
+}
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::getArguments 'z[ARG_TEST_INJECTED=1]' a && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::internal-variable-names() {
+    local args prefix target
+
+    arg::getArguments args a || return 1
+    arg::getArguments prefix b || return 1
+    arg::getArguments target c || return 1
+    [[ "${args[*]}${prefix[*]}${target[*]}" == "abc" ]]
+}

@@ -58,3 +58,136 @@ unittest::case::matches-hyphens-with-underscores() {
     arg::getOption result --with-hyphens --blah --with_hyphens
     [[ "$result" == "true" ]]
 }
+
+unittest::case::flag-after-value() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --test=val --test
+    [[ "$result" == "true" ]]
+}
+
+unittest::case::empty-value() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --test=
+    [[ "$result" == "" ]]
+}
+
+unittest::case::value-with-equals() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --test=a=b
+    [[ "$result" == "a=b" ]]
+}
+
+unittest::case::value-is-not-evaluated() {
+    local result value
+
+    ARG_TEST_INJECTED=""
+
+    # These must stay literal; the test checks that they are not run.
+    # shellcheck disable=SC2016
+    for value in 'a b' 'a;ARG_TEST_INJECTED=1' '$(ARG_TEST_INJECTED=1)' \
+            '`ARG_TEST_INJECTED=1`' '*' '-x' '--' '%s%n' $'a\nb' \
+            'x[ARG_TEST_INJECTED=1]'; do
+        result=unchanged
+        arg::getOption result test "--test=$value"
+        [[ "$result" == "$value" ]] || return 1
+    done
+
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::separate-value-not-supported() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --test value
+    [[ "$result" == "true" ]]
+}
+
+unittest::case::double-hyphen-ends-options() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --one -- --test=val
+    [[ "$result" == "" ]]
+}
+
+unittest::case::short-option() {
+    local result
+
+    result=unchanged
+    arg::getOption result -b --one -b
+    [[ "$result" == "true" ]]
+}
+
+unittest::case::combined-short-options() {
+    local result
+
+    result=unchanged
+    arg::getOption result b -abc
+    [[ "$result" == "true" ]] || return 1
+    arg::getOption result d -abc
+    [[ "$result" == "" ]]
+}
+
+unittest::case::short-does-not-match-long() {
+    local result
+
+    result=unchanged
+    arg::getOption result t --test
+    [[ "$result" == "" ]]
+}
+
+unittest::case::long-name-does-not-match-short() {
+    local result
+
+    result=unchanged
+    arg::getOption result test -test
+    [[ "$result" == "" ]]
+}
+
+unittest::case::unknown-options-ignored() {
+    local result
+
+    result=unchanged
+    arg::getOption result test --a\*b --c\\d -- -e --test=x
+    [[ "$result" == "" ]]
+}
+
+unittest::case::option-name-with-backslash() {
+    local result
+
+    result=unchanged
+    arg::getOption result test '--a\b=1' --test=val
+    [[ "$result" == "val" ]]
+}
+
+unittest::case::option-name-with-glob() {
+    local result
+
+    result=unchanged
+    arg::getOption result a_b '--x*y' '--a?b=val'
+    [[ "$result" == "val" ]]
+}
+
+unittest::case::internal-variable-names() {
+    local arg name returnValue target value
+
+    arg::getOption arg test --test=1 || return 1
+    arg::getOption name test --test=2 || return 1
+    arg::getOption returnValue test --test=3 || return 1
+    arg::getOption target test --test=4 || return 1
+    arg::getOption value test --test=5 || return 1
+    [[ "$arg$name$returnValue$target$value" == "12345" ]]
+}
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::getOption 'z[ARG_TEST_INJECTED=1]' test --test=x && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}

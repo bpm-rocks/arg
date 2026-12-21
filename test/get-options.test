@@ -36,3 +36,38 @@ unittest::case::mixed-with-arguments() {
     [[ "${#result[@]}" == 3 ]] || return 1
     [[ "${result[*]}" == "--aaa -bc --ee=fff" ]]
 }
+
+unittest::case::preserves-values() {
+    local result
+
+    result=unchanged
+    arg::getOptions result '--a=b c' '--x=*' $'--y=1\n2'
+    [[ "${#result[@]}" == 3 ]] || return 1
+    [[ "${result[0]}" == "--a=b c" ]] || return 1
+    [[ "${result[1]}" == "--x=*" ]] || return 1
+    [[ "${result[2]}" == $'--y=1\n2' ]]
+}
+
+unittest::case::double-hyphen-not-included() {
+    local result
+
+    result=unchanged
+    arg::getOptions result --a -- --b
+    [[ "${#result[@]}" == 1 ]] || return 1
+    [[ "${result[0]}" == "--a" ]]
+}
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::getOptions 'z[ARG_TEST_INJECTED=1]' --a && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::internal-variable-names() {
+    local options prefix target
+
+    arg::getOptions options -a || return 1
+    arg::getOptions prefix -b || return 1
+    arg::getOptions target -c || return 1
+    [[ "${options[*]}${prefix[*]}${target[*]}" == "-a-b-c" ]]
+}
