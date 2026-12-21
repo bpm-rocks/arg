@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-
-bpm::include assign
-bpm::include is
+#
+# Parse arguments and options. Needs assign and is; bpm loads them first
+# (see bpm.ini).
 
 # Retrieves a single argument from the list of arguments.  It's similar to
 # `arg::getOption`, except it only returns non-options that were passed to a

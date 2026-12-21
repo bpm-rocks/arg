@@ -8,6 +8,8 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    bpm::include assign || return 1
+    bpm::include is || return 1
     . ../libarg
 }
 

@@ -12,6 +12,8 @@ testFailure() {
 }
 
 unittest::setup() {
+    bpm::include assign || return 1
+    bpm::include is || return 1
     . ../libarg
     ARG_REQUIRE_OPTIONS_FAILURE=testFailure
     FAILURE_CALLS=0
