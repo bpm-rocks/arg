@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# bpm is found on PATH at runtime and ../libarg is sourced relative to the
+# test directory, so ShellCheck can not follow either of them.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -7,7 +11,7 @@ unittest::setup() {
     . ../libarg
 }
 
-unittest::no-change() {
+unittest::case::no-change() {
     local result
 
     result=unchanged

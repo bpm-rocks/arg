@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# bpm is found on PATH at runtime and ../libarg is sourced relative to the
+# test directory, so ShellCheck can not follow either of them.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -11,7 +15,7 @@ unittest::setup() {
     . ../libarg
     ARG_REQUIRE_OPTIONS_FAILURE=testFailure
     FAILURE_CALLS=0
-    export ARG_REQUIRE_OPTIONS_FAILURE FAILURE_CALLED
+    export ARG_REQUIRE_OPTIONS_FAILURE FAILURE_CALLS
 }
 
 unittest::case::require-options() {
