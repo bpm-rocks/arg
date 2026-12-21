@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# bpm is found on PATH at runtime and ../libarg is sourced relative to the
+# test directory, so ShellCheck can not follow either of them.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -38,4 +41,75 @@ unittest::case::beyond-end() {
     result=unchange
     arg::getArgument result 10 one two three
     [[ "$result" == "" ]]
+}
+
+unittest::case::after-double-hyphen() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 1 --opt one -- --two
+    [[ "$result" == "--two" ]]
+}
+
+unittest::case::empty-argument() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 0 "" two
+    [[ "$result" == "" ]] || return 1
+    arg::getArgument result 1 "" two
+    [[ "$result" == "two" ]]
+}
+
+unittest::case::preserves-value() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 0 --x $'a b*\n$(c)'
+    [[ "$result" == $'a b*\n$(c)' ]]
+}
+
+unittest::case::leading-zero-index() {
+    local result
+
+    result=unchanged
+    arg::getArgument result 08 a b c d e f g h i
+    [[ "$result" == "i" ]]
+}
+
+unittest::case::negative-index() {
+    local result
+
+    result=unchanged
+    arg::getArgument result -1 a b c
+    [[ "$result" == "c" ]] || return 1
+    arg::getArgument result -3 a b c
+    [[ "$result" == "a" ]] || return 1
+    arg::getArgument result -4 a b c
+    [[ "$result" == "" ]]
+}
+
+unittest::case::rejects-invalid-index() {
+    local result
+
+    ARG_TEST_INJECTED=""
+    arg::getArgument result 'x[ARG_TEST_INJECTED=1]' a b && return 1
+    arg::getArgument result '' a b && return 1
+    arg::getArgument result 1+1 a b c && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::getArgument 'z[ARG_TEST_INJECTED=1]' 0 a && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
+}
+
+unittest::case::internal-variable-names() {
+    local args index target
+
+    arg::getArgument args 0 a b c || return 1
+    arg::getArgument index 1 a b c || return 1
+    arg::getArgument target 2 a b c || return 1
+    [[ "$args$index$target" == "abc" ]]
 }

@@ -8,8 +8,9 @@ bpm::include is
 # function.
 #
 # $1    - Name of the variable that should get the result.
-# $2    - Index of the non-option argument, starting with 0.
-# $3-$@ - Command line arguments to parse.  Typically you use `"$0"` here.
+# $2    - Index of the non-option argument, starting with 0.  Negative
+#         numbers count back from the end.
+# $3-$@ - Command line arguments to parse.  Typically you use `"$@"` here.
 #
 # Examples
 #
@@ -17,15 +18,42 @@ bpm::include is
 #   # If the argument does not exist, sets $name to ""
 #   arg::getArgument name 0 "$@"
 #
-# Returns errors if any other functions generate them.
+# Returns 1 if the variable name or the index is invalid. Returns errors if
+# any other functions generate them.
 arg::getArgument() {
     local args index target
 
-    target=$1
-    shift
-    index=$1
-    shift
+    target=${1-}
+    index=${2-}
+    shift 2 || return 1
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
+
+    # The index is used in an array subscript, which is evaluated as
+    # arithmetic. Only allow whole numbers. Negative numbers count from the
+    # end. "10#" stops a leading zero from meaning octal.
+    if [[ "$index" == -* ]]; then
+        index=${index:1}
+        [[ -n "$index" && "$index" != *[!0-9]* ]] || return 1
+        index=$((0 - 10#$index))
+    else
+        [[ -n "$index" && "$index" != *[!0-9]* ]] || return 1
+        index=$((10#$index))
+    fi
+
     arg::getArguments args "$@" || return $?
+
+    if [[ "$index" -lt 0 ]]; then
+        index=$((${#args[@]} + index))
+
+        if [[ "$index" -lt 0 ]]; then
+            index=${#args[@]}
+        fi
+    fi
 
     local "$target" && assign::value "$target" "${args[$index]-}"
 }
@@ -42,14 +70,20 @@ arg::getArgument() {
 #   # If there were none, $arguments is set to an empty list.
 #   arg::getArguments arguments "$@"
 #
-# Returns nothing.
+# Returns 1 if the variable name is invalid.
 arg::getArguments() {
     local args prefix target
 
     args=()
-    target=$1
+    target=${1-}
     prefix="-"
     shift
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     while [[ $# -gt 0 ]]; do
         if [[ "${1:0:1}" != "$prefix" ]]; then
@@ -92,13 +126,19 @@ arg::getArguments() {
 #   echo "$letterC" # Echos "true"
 #   echo "$letterD" # Echos nothing
 #
-# Returns nothing.
+# Returns 1 if the variable name is invalid.
 arg::getOption() {
     local arg name target returnValue value
 
-    target="$1"
-    name="$2"
-    shift 2
+    target=${1-}
+    name=${2-}
+    shift 2 || return 1
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     while [[ "${name:0:1}" == "-" ]]; do
         name="${name:1}"
@@ -169,14 +209,20 @@ arg::getOption() {
 #   # $opts is unprocessed, so "-abc" would still be kept as "-abc" instead
 #   # of converting to "-a", "-b", and "-c".
 #
-# Returns nothing.
+# Returns 1 if the variable name is invalid.
 arg::getOptions() {
     local options prefix target
 
     options=()
-    target=$1
+    target=${1-}
     prefix="-"
     shift
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     while [[ $# -gt 0 ]]; do
         if [[ "${1:0:1}" == "$prefix" ]]; then
@@ -220,18 +266,21 @@ arg::getOptions() {
 # Returns true (0) if arguments are present and have non-empty values, 1 if
 # not. If incorrect arguments are passed, this returns 2.
 arg::requireArguments() {
-    local args count
+    local arg args count
 
     arg::getArgument count 0 "$@" || return $?
 
-    if [[ -z "$count" ]] || [[ "$count" -lt 0 ]]; then
+    # The count is used in arithmetic, which would evaluate array
+    # subscripts. Only allow whole numbers.
+    if [[ -z "$count" || "$count" == *[!0-9]* ]]; then
         return 2
     fi
 
     arg::getArguments args "$@" || return $?
 
     #: Add 1 to the count in order to compensate for the count itself.
-    count=$((count + 1))
+    #: "10#" stops a leading zero from meaning octal.
+    count=$((10#$count + 1))
 
     if [[ "${#args[@]}" -ne "$count" ]]; then
         return 1
@@ -274,7 +323,7 @@ arg::requireArguments() {
 #   missingOption() {
 #       echo "Hey, you need to specify --$1 as an argument"
 #   }
-#   ARG_REQUIRE_OPTIONS_FAILURE=mmissingOption \
+#   ARG_REQUIRE_OPTIONS_FAILURE=missingOption \
 #       arg::requireOptions --mom --dad -- "$@"
 #
 # Returns zero if options exist, one if they do not.
@@ -363,18 +412,26 @@ arg::requireOptionsFailure() {
 #   arg::safeName fixed "ABC-DEF"
 #   # $fixed is "ABC_DEF"
 #
-# Returns nothing.
+# Returns 1 if the variable name is invalid.
 arg::safeName() {
     local safe
 
-    safe="$2"
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "${1-}" != [a-zA-Z_]* || "${1-}" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
+
+    safe=${2-}
 
     if [[ "$safe" =~ ^[^A-Za-z_] ]]; then
         safe="_${safe:1}"
     fi
 
+    # Quote the match so characters such as "*", "?" and a backslash are
+    # replaced literally instead of being used as a pattern.
     while [[ "$safe" =~ [^A-Za-z0-9=_] ]]; do
-        safe=${safe//${BASH_REMATCH[0]}/_}
+        safe=${safe//"${BASH_REMATCH[0]}"/_}
     done
 
     local "$1" && assign::value "$1" "$safe"

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# bpm is found on PATH at runtime and ../libarg is sourced relative to the
+# test directory, so ShellCheck can not follow either of them.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -11,7 +15,7 @@ unittest::setup() {
     . ../libarg
     ARG_REQUIRE_OPTIONS_FAILURE=testFailure
     FAILURE_CALLS=0
-    export ARG_REQUIRE_OPTIONS_FAILURE FAILURE_CALLED
+    export ARG_REQUIRE_OPTIONS_FAILURE FAILURE_CALLS
 }
 
 unittest::case::require-options() {
@@ -29,4 +33,54 @@ unittest::case::single-letter-options() {
 unittest::case::missing-two() {
     arg::requireOptions --one --two --three --four -- --one --three && return 1
     [[ "$FAILURE_CALLS" -eq 2 ]]
+}
+
+unittest::case::nothing-required() {
+    arg::requireOptions -- --one || return 1
+    arg::requireOptions || return 1
+
+    return "$FAILURE_CALLS"
+}
+
+unittest::case::empty-value-is-missing() {
+    arg::requireOptions --one -- --one= && return 1
+    [[ "$FAILURE_CALLS" -eq 1 ]]
+}
+
+unittest::case::options-after-double-hyphen-ignored() {
+    arg::requireOptions --one -- arg -- --one && return 1
+    [[ "$FAILURE_CALLS" -eq 1 ]]
+}
+
+unittest::case::reporter-gets-name() {
+    local names
+
+    names=()
+    # shellcheck disable=SC2329 # Called through ARG_REQUIRE_OPTIONS_FAILURE.
+    namesFailure() {
+        names[${#names[@]}]=$1
+    }
+    ARG_REQUIRE_OPTIONS_FAILURE=namesFailure
+    arg::requireOptions --one -two three -- --two && return 1
+    [[ "${names[*]}" == "one three" ]]
+}
+
+unittest::case::default-reporter() {
+    local message
+
+    unset ARG_REQUIRE_OPTIONS_FAILURE
+    message=$(arg::requireOptionsFailure 'one%s' 2>&1)
+    [[ "$message" == "Missing required option: --one%s" ]]
+}
+
+unittest::case::default-reporter-uses-log() {
+    local message
+
+    unset ARG_REQUIRE_OPTIONS_FAILURE
+    # shellcheck disable=SC2329 # Called by arg::requireOptionsFailure.
+    log::error() {
+        echo "LOG: $1"
+    }
+    message=$(arg::requireOptionsFailure one 2>/dev/null)
+    [[ "$message" == "LOG: Missing required option: --one" ]]
 }

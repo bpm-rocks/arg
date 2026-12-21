@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# bpm is found on PATH at runtime and ../libarg is sourced relative to the
+# test directory, so ShellCheck can not follow either of them.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -7,7 +11,7 @@ unittest::setup() {
     . ../libarg
 }
 
-unittest::no-change() {
+unittest::case::no-change() {
     local result
 
     result=unchanged
@@ -29,4 +33,42 @@ unittest::case::no-leading-numbers() {
     result=unchanged
     arg::safeName result "12345"
     [[ "$result" == "_2345" ]]
+}
+
+unittest::case::glob-characters() {
+    local result
+
+    result=unchanged
+    arg::safeName result "a*b?c[d]e"
+    [[ "$result" == "a_b_c_d_e" ]]
+}
+
+unittest::case::backslash() {
+    local result
+
+    result=unchanged
+    arg::safeName result 'a\b'
+    [[ "$result" == "a_b" ]]
+}
+
+unittest::case::keeps-equals() {
+    local result
+
+    result=unchanged
+    arg::safeName result "a=b"
+    [[ "$result" == "a=b" ]]
+}
+
+unittest::case::empty() {
+    local result
+
+    result=unchanged
+    arg::safeName result ""
+    [[ "$result" == "" ]]
+}
+
+unittest::case::rejects-invalid-target() {
+    ARG_TEST_INJECTED=""
+    arg::safeName 'z[ARG_TEST_INJECTED=1]' "abc" && return 1
+    [[ -z "$ARG_TEST_INJECTED" ]]
 }
